@@ -3,6 +3,7 @@
 namespace App\DAO;
 
 use App\Model\Aluno;
+use PDO;
 
 final class AlunoDAO extends DAO
 {
@@ -17,29 +18,70 @@ final class AlunoDAO extends DAO
   public function insert(Aluno $model) : Aluno
   {
 
-    $sql = "INSERT INTO aluno (nome, email) VALUES (:nome, :email) RETURNING id_aluno";
+    $sql = "INSERT INTO aluno (nome, sobrenome, data_nascimento, email, telefone)
+            VALUES (:nome, :sobrenome, :data_nascimento, :email, :telefone)
+            RETURNING id_aluno";
     $stmt = parent::$conexao->prepare($sql);
     $stmt->bindValue(':nome', $model->nome);
+    $stmt->bindValue(':sobrenome', $model->sobrenome);
+    $stmt->bindValue(':data_nascimento', $model->data_nascimento ?: null);
     $stmt->bindValue(':email', $model->email);
+    $stmt->bindValue(':telefone', $model->telefone ?: null);
     $stmt->execute();
 
-    $model->id_aluno = parent::$conexao->lastInsertId();
+    $model->id_aluno = (int) $stmt->fetchColumn();
 
     return $model;
   }
 
   public function update(Aluno $model): Aluno
   {
-    $sql = "UPDATE aluno SET nome = :nome, email = :email WHERE id_aluno = :id_aluno RETURNING id_aluno";
+    $sql = "UPDATE aluno SET nome = :nome, sobrenome = :sobrenome,
+            data_nascimento = :data_nascimento, email = :email, telefone = :telefone
+            WHERE id_aluno = :id_aluno RETURNING id_aluno";
     $stmt = parent::$conexao->prepare($sql);
     $stmt->bindValue(':nome', $model->nome);
+    $stmt->bindValue(':sobrenome', $model->sobrenome);
+    $stmt->bindValue(':data_nascimento', $model->data_nascimento ?: null);
     $stmt->bindValue(':email', $model->email);
+    $stmt->bindValue(':telefone', $model->telefone ?: null);
     $stmt->bindValue(':id_aluno', $model->id_aluno);
     $stmt->execute();
 
-    $model->id_aluno = parent::$conexao->lastInsertId();
+    $model->id_aluno = (int) $stmt->fetchColumn();
 
     return $model;
+  }
+
+  public function findById(int $id_aluno): ?array
+  {
+    $stmt = parent::$conexao->prepare("SELECT * FROM aluno WHERE id_aluno = :id_aluno");
+    $stmt->execute(['id_aluno' => $id_aluno]);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+  }
+
+  public function listForSecretaria(): array
+  {
+    $sql = "SELECT a.id_aluno, a.nome, a.sobrenome, a.email, a.telefone,
+              COUNT(m.id_matricula) FILTER (WHERE m.status = 'confirmada') AS total_cursos
+            FROM aluno a
+            LEFT JOIN matricula m ON m.id_aluno = a.id_aluno
+            GROUP BY a.id_aluno
+            ORDER BY a.nome, a.sobrenome";
+    return parent::$conexao->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+  }
+
+  public function listPreCadastros(): array
+  {
+    $sql = "SELECT a.id_aluno, a.nome, a.sobrenome, a.email, a.telefone
+            FROM aluno a
+            WHERE NOT EXISTS (
+              SELECT 1 FROM matricula m
+              WHERE m.id_aluno = a.id_aluno
+                AND m.status IN ('pendente', 'confirmada')
+            )
+            ORDER BY a.id_aluno DESC";
+    return parent::$conexao->query($sql)->fetchAll(PDO::FETCH_ASSOC);
   }
 
   public function selectById(int $id_aluno) : ?Aluno

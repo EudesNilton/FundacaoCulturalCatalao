@@ -27,4 +27,19 @@ final class Aluno
   {
     return (new AlunoDAO())->delete($id_aluno);
   }
+
+  function findById(int $id_aluno): ?array
+  {
+    return (new AlunoDAO())->findById($id_aluno);
+  }
+
+  function getForSecretaria(): array
+  {
+    return (new AlunoDAO())->listForSecretaria();
+  }
+
+  function getPreCadastros(): array
+  {
+    return (new AlunoDAO())->listPreCadastros();
+  }
 }
